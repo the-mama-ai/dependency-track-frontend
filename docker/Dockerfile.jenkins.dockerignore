@@ -1,0 +1,13 @@
+*
+!package.json
+!package-lock.json
+!.npmrc
+!index.html
+!vite.config.mjs
+!public/
+!static/
+!src/
+src/**/*.test.js
+src/version.json
+!docker/etc/nginx/templates/default.conf.template
+!docker/docker-entrypoint.d/

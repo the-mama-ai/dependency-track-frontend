@@ -1,0 +1,68 @@
+# Image build for the MAMA Jenkins pipeline (see /Jenkinsfile).
+#
+# Unlike docker/Dockerfile.alpine, which expects a pre-built ./dist on the host,
+# this builds the SPA in a builder stage, so the Jenkins agent needs nothing but podman.
+# The runtime stage mirrors docker/Dockerfile.alpine; keep the two in sync when merging upstream.
+# Build context is filtered by docker/Dockerfile.jenkins.dockerignore (passed via --ignorefile).
+
+FROM docker.io/library/node:22-alpine AS build
+
+# vue-i18n-extract (devDependency) is installed from a git URL
+RUN apk add --no-cache git
+
+WORKDIR /src
+
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
+
+COPY index.html vite.config.mjs ./
+COPY public ./public
+COPY static ./static
+COPY src ./src
+# Same as upstream CI: the CycloneDX BOMs are build artifacts, not served content
+# (dist/.well-known/sbom stays)
+RUN npm run build \
+    && rm -rf dist/cyclonedx
+
+
+FROM docker.io/nginx/nginx-unprivileged:1.31.9-alpine3.24-slim@sha256:75e85a09b0f25bd46d49a9fd85589ffa70b0459c8ed5ee0dc6596fd642e1f829
+
+ARG COMMIT_SHA=unknown
+ARG APP_VERSION=0.0.0
+ARG APP_DIR=/opt/owasp/dependency-track-frontend/
+
+ENV TZ=Etc/UTC \
+    LANG=C.UTF-8 \
+    # Set default settings that may get overridden to empty values by
+    # the entrypoint script, if not explicitly provided by the user
+    OIDC_SCOPE="openid profile email" \
+    BASE_PATH="/"
+
+USER root
+
+COPY --from=build /src/dist ${APP_DIR}
+
+# Ensure UID 101 & GID 0 own all the needed directories (OpenShift "Restricted" SCC compatible)
+RUN chown -R 101:0 ${APP_DIR} \
+    && chmod -R g=u ${APP_DIR} \
+    # add jq to easily manipulate config.json in entrypoint script
+    && apk --no-cache add jq
+
+USER 101
+
+RUN mkdir /etc/nginx/templates
+
+COPY --chown=101:0 ./docker/etc/nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --chmod=755 ./docker/docker-entrypoint.d/ /docker-entrypoint.d/
+
+WORKDIR ${APP_DIR}
+
+LABEL \
+    org.opencontainers.image.vendor="OWASP" \
+    org.opencontainers.image.title="Dependency-Track Frontend (MAMA build)" \
+    org.opencontainers.image.description="Dependency-Track is an intelligent Component Analysis platform" \
+    org.opencontainers.image.version="${APP_VERSION}" \
+    org.opencontainers.image.url="https://dependencytrack.org/" \
+    org.opencontainers.image.source="https://github.com/the-mama-ai/dependency-track-frontend" \
+    org.opencontainers.image.revision="${COMMIT_SHA}" \
+    org.opencontainers.image.licenses="Apache-2.0"
