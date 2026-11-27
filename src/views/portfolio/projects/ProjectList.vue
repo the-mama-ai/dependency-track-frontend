@@ -59,6 +59,15 @@
         v-model="tagFilter"
         @dismiss="onFilterDismiss('tag')"
       />
+      <property-filter-pill
+        v-if="isFilterVisible('property')"
+        ref="filter_property"
+        :field-label="$t('message.property')"
+        field-name="property"
+        icon="fa-list"
+        v-model="propertyFilter"
+        @dismiss="onFilterDismiss('property')"
+      />
       <project-filter-pill
         v-if="!uuid && isFilterVisible('ancestor')"
         ref="filter_ancestor"
@@ -204,6 +213,7 @@ import MultiSelectFilterPill from '@/views/components/MultiSelectFilterPill.vue'
 import ProjectFilterPill from '@/views/components/ProjectFilterPill.vue';
 import MultiValueTextFilterPill from '@/views/components/MultiValueTextFilterPill.vue';
 import DateTimeRangeFilterPill from '@/views/components/DateTimeRangeFilterPill.vue';
+import PropertyFilterPill from '@/views/components/PropertyFilterPill.vue';
 import TokenPaginatedTable from '@/views/components/TokenPaginatedTable.vue';
 
 const EXPAND_BY_COLUMN = {
@@ -273,6 +283,7 @@ export default {
     ProjectFilterPill,
     MultiValueTextFilterPill,
     DateTimeRangeFilterPill,
+    PropertyFilterPill,
     TokenPaginatedTable,
   },
   props: {
@@ -326,6 +337,14 @@ export default {
       } else {
         this.lastBomImportFilter = null;
       }
+      this.propertyFilter =
+        q.property_group && q.property_name
+          ? {
+              group: q.property_group,
+              name: q.property_name,
+              value: q.property_value || null,
+            }
+          : null;
       this.showInactive = q.show_inactive === 'true';
       this.onlyLatestVersion = q.is_latest === 'true';
       if (q.ancestor_uuid) {
@@ -356,6 +375,13 @@ export default {
       }
       if (this.onlyLatestVersion) {
         params.is_latest = true;
+      }
+      if (this.propertyFilter) {
+        params.property_group = this.propertyFilter.group;
+        params.property_name = this.propertyFilter.name;
+        if (this.propertyFilter.value) {
+          params.property_value = this.propertyFilter.value;
+        }
       }
       if (this.lastBomImportFilter?.since) {
         params.last_bom_import_since = this.lastBomImportFilter.since;
@@ -565,12 +591,34 @@ export default {
           field,
           sortable: false,
           visible: storedColumnVisible(field) ?? true,
+          routerFunc: () => this.$router, // Injecting $router directly causes recursion errors in Vue...
+          queryFunc: () => this.$route.query,
           formatter(_value, row) {
-            const values = (row.properties || [])
-              .filter((p) => p.name && p.name.toLowerCase() === lower)
-              .map((p) => p.value)
-              .filter((v) => v !== null && v !== undefined && v !== '');
-            return xssFilters.inHTMLData(values.join(', '));
+            const router = this.routerFunc();
+            const query = this.queryFunc();
+            return (row.properties || [])
+              .filter(
+                (p) =>
+                  p.name &&
+                  p.name.toLowerCase() === lower &&
+                  p.value !== null &&
+                  p.value !== undefined &&
+                  p.value !== '',
+              )
+              .map((p) => {
+                // Filter the list down to projects sharing this property value.
+                const href = router.resolve({
+                  name: 'Projects',
+                  query: {
+                    ...query,
+                    property_group: p.group,
+                    property_name: p.name,
+                    property_value: p.value,
+                  },
+                }).href;
+                return `<a href="${xssFilters.uriInDoubleQuotedAttr(href)}" title="${xssFilters.inDoubleQuotedAttr(`${p.group}/${p.name}`)}">${xssFilters.inHTMLData(p.value)}</a>`;
+              })
+              .join(', ');
           },
         };
       });
@@ -606,6 +654,11 @@ export default {
           icon: 'fa-cube',
         },
         { name: 'tag', label: this.$t('message.tags'), icon: 'fa-tag' },
+        {
+          name: 'property',
+          label: this.$t('message.property'),
+          icon: 'fa-list',
+        },
         ...(!this.uuid
           ? [
               {
@@ -663,6 +716,7 @@ export default {
       tagFilter: null,
       ancestorFilter: null,
       lastBomImportFilter: null,
+      propertyFilter: null,
       showInactive: false,
       onlyLatestVersion: false,
       booleanFilters: ['showInactive', 'onlyLatestVersion'],

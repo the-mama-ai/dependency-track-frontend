@@ -1085,6 +1085,7 @@
     "projects_at_risk": "面臨風險的專案",
     "projects_tagged_with": "帶有 {tag} 標籤的專案",
     "properties": "屬性",
+    "property": null,
     "property_columns": null,
     "property_created": "屬性已建立",
     "property_deleted": "屬性已刪除",

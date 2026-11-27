@@ -1085,6 +1085,7 @@
     "projects_at_risk": "जोखिम में परियोजनाएँ",
     "projects_tagged_with": "{tag} के साथ टैग किए गए प्रोजेक्ट",
     "properties": "गुण",
+    "property": null,
     "property_columns": null,
     "property_created": "संपत्ति बनाई गई",
     "property_deleted": "संपत्ति हटा दी गई",
