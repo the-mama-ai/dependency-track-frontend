@@ -42,20 +42,22 @@ export default {
     //
     // We also listen for bootstrap-table's post-body event to re-run the move,
     // since initToolbar() can recreate the `.columns` div (e.g. on option changes).
+    //
+    // Listen on the root: bootstrap-table's events bubble, and the first
+    // `table` in the DOM is its header clone, which never fires them and is
+    // replaced on every re-init.
     this.$nextTick(() => {
       this._adoptTableControls();
-      const table = this._queryEl('table');
-      if (table) {
-        jQuery(table).on('post-body.bs.table.filterPillsMixin', () => {
+      if (this._queryEl('table')) {
+        jQuery(this.$el).on('post-body.bs.table.filterPillsMixin', () => {
           this._adoptTableControls();
         });
       }
     });
   },
   beforeUnmount() {
-    const table = this._queryEl('table');
-    if (table) {
-      jQuery(table).off('post-body.bs.table.filterPillsMixin');
+    if (this._queryEl('table')) {
+      jQuery(this.$el).off('post-body.bs.table.filterPillsMixin');
     }
   },
   methods: {
