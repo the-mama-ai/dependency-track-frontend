@@ -76,6 +76,11 @@ export default {
       const search = toolbar.querySelector(':scope > .search');
       const columns = toolbar.querySelector(':scope > .columns');
       if (!search && !columns) return;
+      // A table re-init (e.g. changed columns) renders fresh controls, while
+      // previously adopted ones live in the filter bar, out of its reach.
+      filterBar
+        .querySelectorAll(':scope > .search, :scope > .columns')
+        .forEach((stale) => stale.remove());
       [search, columns].filter(Boolean).forEach((el, index) => {
         el.style.setProperty('float', 'none', 'important');
         el.style.marginLeft = index === 0 ? 'auto' : '0.5rem';
