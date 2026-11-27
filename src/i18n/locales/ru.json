@@ -1085,6 +1085,7 @@
     "projects_at_risk": "Проекты в риске",
     "projects_tagged_with": "Проекты, помеченные тегом {tag}",
     "properties": "Свойства",
+    "property_columns": null,
     "property_created": "Свойство создано",
     "property_deleted": "Свойство удалено",
     "property_name": "Название свойства",

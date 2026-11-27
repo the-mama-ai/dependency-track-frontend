@@ -94,6 +94,50 @@
         v-model="onlyLatestVersion"
       />
       <template #actions>
+        <b-dropdown
+          class="me-2"
+          size="sm"
+          variant="outline-primary"
+          :text="$t('message.property_columns')"
+        >
+          <b-dropdown-form
+            style="min-width: 18rem"
+            @submit.stop.prevent
+            @click.stop
+          >
+            <div
+              v-for="name in propertyColumns"
+              :key="name"
+              class="d-flex justify-content-between align-items-center mb-1"
+            >
+              <span>{{ name }}</span>
+              <b-button
+                size="sm"
+                variant="link"
+                :title="$t('message.remove')"
+                :aria-label="$t('message.remove')"
+                @click="removePropertyColumn(name)"
+                ><span class="fa fa-trash" aria-hidden="true"></span
+              ></b-button>
+            </div>
+            <b-input-group size="sm" class="mt-2">
+              <b-form-input
+                v-model="newPropertyColumn"
+                :placeholder="$t('message.property_name')"
+                :aria-label="$t('message.property_name')"
+                @keydown.enter.prevent="addPropertyColumn"
+              />
+              <template #append>
+                <b-button
+                  variant="outline-primary"
+                  :disabled="!newPropertyColumn.trim()"
+                  @click="addPropertyColumn"
+                  >{{ $t('message.add') }}</b-button
+                >
+              </template>
+            </b-input-group>
+          </b-dropdown-form>
+        </b-dropdown>
         <b-button-group :aria-label="$t('message.view')">
           <!-- aria-disabled instead of disabled keeps the button focusable and hoverable, so its reason can show. -->
           <b-button
@@ -133,7 +177,7 @@
       ref="table"
       :base-url="listUrl"
       :extra-query-params="expandQueryParams"
-      :columns="columns"
+      :columns="allColumns"
       :options="options"
       page-size-storage-key="ProjectListPageSize"
       @visible-columns="visibleColumns = $event"
@@ -182,6 +226,37 @@ const LEGACY_FIELDS = {
 
 const CHILDREN_PAGE_SIZE = 25;
 
+// Project properties (matched by name, any group) shown as extra columns.
+const PROPERTY_COLUMNS_STORAGE_KEY = 'ProjectListPropertyColumns';
+const DEFAULT_PROPERTY_COLUMNS = ['technical_owner'];
+// Dots in a field are read as a nested path by bootstrap-table.
+const propertyColumnField = (name) => 'property:' + name.replace(/\./g, '_');
+
+function readPropertyColumns() {
+  try {
+    const parsed = JSON.parse(
+      localStorage.getItem(PROPERTY_COLUMNS_STORAGE_KEY),
+    );
+    if (Array.isArray(parsed)) {
+      return parsed.filter((n) => typeof n === 'string' && n);
+    }
+  } catch {
+    // Fall through to defaults on malformed storage.
+  }
+  return [...DEFAULT_PROPERTY_COLUMNS];
+}
+
+// Column visibility as toggled by the user, or null if never toggled.
+function storedColumnVisible(field) {
+  const read = (f) =>
+    localStorage.getItem('ProjectListShow' + common.capitalize(f));
+  const legacyField = Object.keys(LEGACY_FIELDS).find(
+    (legacy) => LEGACY_FIELDS[legacy] === field,
+  );
+  const stored = read(field) ?? (legacyField ? read(legacyField) : null);
+  return stored === null ? null : stored === 'true';
+}
+
 export default {
   mixins: [
     bootstrapTableMixin,
@@ -207,20 +282,7 @@ export default {
   },
   created() {
     this.applyRouteFilters();
-    const storedVisibility = (field) =>
-      localStorage.getItem('ProjectListShow' + common.capitalize(field));
-    this.columns.forEach((column) => {
-      const legacyField = Object.keys(LEGACY_FIELDS).find(
-        (legacy) => LEGACY_FIELDS[legacy] === column.field,
-      );
-      const stored =
-        storedVisibility(column.field) ??
-        (legacyField ? storedVisibility(legacyField) : null);
-      if (stored !== null) {
-        column.visible = stored === 'true';
-      }
-    });
-    this.visibleColumns = this.columns
+    this.visibleColumns = this.allColumns
       .filter((column) => column.visible !== false)
       .map((column) => column.field);
     if (!this.columns.some((c) => c.sortable && c.field === this.sortBy)) {
@@ -454,8 +516,25 @@ export default {
         .get(common.setQueryParams(url, { limit: 1 }))
         .then((response) => response.data.total.count > 0);
     },
+    addPropertyColumn() {
+      const name = this.newPropertyColumn.trim();
+      this.newPropertyColumn = '';
+      if (
+        !name ||
+        this.propertyColumns.some((n) => n.toLowerCase() === name.toLowerCase())
+      ) {
+        return;
+      }
+      this.propertyColumns = [...this.propertyColumns, name];
+    },
+    removePropertyColumn(name) {
+      this.propertyColumns = this.propertyColumns.filter((n) => n !== name);
+    },
   },
   watch: {
+    propertyColumns(names) {
+      localStorage.setItem(PROPERTY_COLUMNS_STORAGE_KEY, JSON.stringify(names));
+    },
     $route(newRoute, oldRoute) {
       if (newRoute.path !== oldRoute.path) {
         return;
@@ -471,6 +550,32 @@ export default {
     },
   },
   computed: {
+    // Rebuilt whenever property columns change; bootstrap-table then resets
+    // visibility from `visible`, so re-read the stored state each time.
+    allColumns() {
+      const base = this.columns.map((column) => ({
+        ...column,
+        visible: storedColumnVisible(column.field) ?? column.visible,
+      }));
+      const properties = this.propertyColumns.map((name) => {
+        const field = propertyColumnField(name);
+        const lower = name.toLowerCase();
+        return {
+          title: name,
+          field,
+          sortable: false,
+          visible: storedColumnVisible(field) ?? true,
+          formatter(_value, row) {
+            const values = (row.properties || [])
+              .filter((p) => p.name && p.name.toLowerCase() === lower)
+              .map((p) => p.value)
+              .filter((v) => v !== null && v !== undefined && v !== '');
+            return xssFilters.inHTMLData(values.join(', '));
+          },
+        };
+      });
+      return [...base, ...properties];
+    },
     expandQueryParams() {
       const expand = new Set();
       for (const field of this.visibleColumns) {
@@ -564,6 +669,8 @@ export default {
       sortBy: LEGACY_FIELDS[storedSortName] ?? storedSortName ?? 'name',
       sortDirection: localStorage.getItem('ProjectListSortOrder') ?? 'asc',
       visibleColumns: [],
+      propertyColumns: readPropertyColumns(),
+      newPropertyColumn: '',
       columns: [
         {
           title: this.$t('message.project_name'),

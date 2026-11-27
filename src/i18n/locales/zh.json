@@ -1085,6 +1085,7 @@
     "projects_at_risk": "存在风险的项目",
     "projects_tagged_with": "含标签 {tag} 的项目",
     "properties": "属性",
+    "property_columns": null,
     "property_created": "属性已创建",
     "property_deleted": "属性已删除",
     "property_name": "属性名称",

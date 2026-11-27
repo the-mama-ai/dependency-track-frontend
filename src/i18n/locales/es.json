@@ -1085,6 +1085,7 @@
     "projects_at_risk": "Proyectos en riesgo",
     "projects_tagged_with": "Proyectos etiquetados con {tag}",
     "properties": "Propiedades",
+    "property_columns": null,
     "property_created": "Propiedad creada",
     "property_deleted": "Propiedad eliminada",
     "property_name": "Nombre de la propiedad",

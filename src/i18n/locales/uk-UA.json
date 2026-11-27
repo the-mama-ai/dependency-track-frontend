@@ -1085,6 +1085,7 @@
     "projects_at_risk": "Проєкти в зоні ризику",
     "projects_tagged_with": "Проєкти з тегом {tag}",
     "properties": "Властивості",
+    "property_columns": null,
     "property_created": "Властивість створено",
     "property_deleted": "Властивість видалено",
     "property_name": "Назва властивості",

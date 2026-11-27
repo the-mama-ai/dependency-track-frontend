@@ -1086,6 +1086,7 @@
     "projects_at_risk": "위험에 노출된 프로젝트",
     "projects_tagged_with": "{tag} 태그가 지정된 프로젝트",
     "properties": "속성",
+    "property_columns": null,
     "property_created": "속성이 생성되었습니다",
     "property_deleted": "속성이 삭제되었습니다",
     "property_name": "속성 이름",
